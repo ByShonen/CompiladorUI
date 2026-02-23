@@ -196,6 +196,21 @@ namespace Compilador.UI.Forms
             }
         }
 
-       
+        private void btnCompilar_Click(object sender, EventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(txtEditor.Text))
+            {
+                MessageBox.Show("El editor está vacío. Ingresa texto antes de compilar.",
+                                "Aviso",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning);
+                return;
+            }
+
+         
+            txtEstatus.Text = "Analizador léxico iniciado.";
+
+           
+        }
     }
 }
