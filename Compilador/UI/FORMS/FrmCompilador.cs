@@ -198,6 +198,7 @@ namespace Compilador.UI.Forms
 
         private void btnCompilar_Click(object sender, EventArgs e)
         {
+
             if (string.IsNullOrWhiteSpace(txtEditor.Text))
             {
                 MessageBox.Show("El editor está vacío. Ingresa texto antes de compilar.",
@@ -207,10 +208,23 @@ namespace Compilador.UI.Forms
                 return;
             }
 
-         
-            txtEstatus.Text = "Analizador léxico iniciado.";
+            txtTokens.Clear();
+            txtEstatus.Clear();
 
-           
+            txtEstatus.AppendText("Ha iniciado el léxico" + Environment.NewLine);
+
+            string textoFuente = txtEditor.Text;
+
+            CodigoFuente codigo = new CodigoFuente(textoFuente);
+
+            AnalizadorLexico analizador = new AnalizadorLexico();
+
+            ResultadoLexico resultado = analizador.Analizar(codigo);
+
+            foreach (var token in resultado.Tokens)
+            {
+                txtTokens.AppendText(token.ToString() + Environment.NewLine);
+            }
         }
     }
 }
