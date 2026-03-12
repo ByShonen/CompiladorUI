@@ -8,13 +8,14 @@ namespace Compilador
 {
     public class PalabrasReservadas
     {
-        private static Dictionary<string, string> reservadas = new Dictionary<string, string>()
-    {
-        {"if","IF"},
-        {"else","ELSE"},
-        {"while","WHILE"},
-        {"int","INT"},
-        {"float","FLOAT"}
+        private static Dictionary<string, string> reservadas =
+        new Dictionary<string, string>()
+        {
+    {"var","VAR"},
+    {"int","INT"},
+    {"float","FLOAT"},
+    {"print","PRINT"}
+        
     };
 
         public static string ObtenerTipo(string lexema)

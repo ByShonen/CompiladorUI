@@ -25,19 +25,51 @@ namespace Compilador
 
         private void ProcesarLinea(string linea, int numeroLinea, ResultadoLexico resultado)
         {
-            string[] partes = linea.Split(' ');
+            string palabra = "";
 
-            foreach (string palabra in partes)
+            for (int i = 0; i < linea.Length; i++)
             {
-                if (string.IsNullOrWhiteSpace(palabra))
-                    continue;
+                char c = linea[i];
 
-                string tipo = PalabrasReservadas.ObtenerTipo(palabra);
+                if (char.IsLetter(c))
+                {
+                    palabra += c;
 
-                Token token = new Token(tipo, palabra, numeroLinea);
+                    while (i + 1 < linea.Length &&
+                          (char.IsLetterOrDigit(linea[i + 1])))
+                    {
+                        i++;
+                        palabra += linea[i];
+                    }
 
-                resultado.Tokens.Add(token);
+                    string tipo = PalabrasReservadas.ObtenerTipo(palabra);
+
+                    resultado.Tokens.Add(new Token(tipo, palabra, numeroLinea));
+
+                    palabra = "";
+                }
+
+                else if (char.IsDigit(c))
+                {
+                    palabra += c;
+
+                    while (i + 1 < linea.Length && char.IsDigit(linea[i + 1]))
+                    {
+                        i++;
+                        palabra += linea[i];
+                    }
+
+                    resultado.Tokens.Add(new Token("NUM_INT", palabra, numeroLinea));
+
+                    palabra = "";
+                }
+
+                else if (";=+-*/><:(){},".Contains(c))
+                {
+                    resultado.Tokens.Add(new Token("SIMBOLO", c.ToString(), numeroLinea));
+                }
             }
         }
+
     }
 }
