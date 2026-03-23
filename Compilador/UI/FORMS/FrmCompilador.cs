@@ -198,32 +198,44 @@ namespace Compilador.UI.Forms
 
         private void btnCompilar_Click(object sender, EventArgs e)
         {
-
             if (string.IsNullOrWhiteSpace(txtEditor.Text))
             {
                 MessageBox.Show("El editor está vacío. Ingresa texto antes de compilar.",
-                                "Aviso",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Warning);
+                                "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             txtTokens.Clear();
             txtEstatus.Clear();
 
-            txtEstatus.AppendText("Ha iniciado el léxico" + Environment.NewLine);
+            txtEstatus.AppendText("Iniciando análisis léxico..." + Environment.NewLine);
 
-            string textoFuente = txtEditor.Text;
-
-            CodigoFuente codigo = new CodigoFuente(textoFuente);
-
+            CodigoFuente codigo = new CodigoFuente(txtEditor.Text);
             AnalizadorLexico analizador = new AnalizadorLexico();
-
             ResultadoLexico resultado = analizador.Analizar(codigo);
 
-            foreach (var token in resultado.Tokens)
+            // Agrupar tokens por línea → [nroLinea] [cod] [cod] ...
+            var porLinea = resultado.Tokens
+                .Where(t => t.Codigo != 400)
+                .GroupBy(t => t.Linea)
+                .OrderBy(g => g.Key);
+
+            foreach (var grupo in porLinea)
             {
-                txtTokens.AppendText(token.ToString() + Environment.NewLine);
+                string codigos = string.Join(" ", grupo.Select(t => $"[{t.Codigo}]"));
+                txtTokens.AppendText($"[{grupo.Key}] {codigos}{Environment.NewLine}");
+            }
+
+            if (resultado.Errores.Count > 0)
+            {
+                txtEstatus.AppendText(Environment.NewLine + "Errores léxicos:" + Environment.NewLine);
+                foreach (var err in resultado.Errores)
+                    txtEstatus.AppendText("  " + err + Environment.NewLine);
+            }
+            else
+            {
+                txtEstatus.AppendText("Análisis léxico completado sin errores." + Environment.NewLine);
+                txtEstatus.AppendText($"Total de tokens: {resultado.Tokens.Count(t => t.Codigo != 400)}" + Environment.NewLine);
             }
         }
     }

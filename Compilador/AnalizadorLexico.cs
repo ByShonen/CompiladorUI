@@ -1,75 +1,122 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace Compilador
+﻿namespace Compilador
 {
     public class AnalizadorLexico
     {
+        private readonly MatrizTransicion _matriz = new();
+
         public ResultadoLexico Analizar(CodigoFuente codigo)
         {
-            ResultadoLexico resultado = new ResultadoLexico();
-
-            int totalLineas = codigo.TotalLineas();
-
-            for (int i = 1; i <= totalLineas; i++)
-            {
-                string linea = codigo.ObtenerLinea(i);
-                ProcesarLinea(linea, i, resultado);
-            }
-
+            var resultado = new ResultadoLexico();
+            for (int i = 1; i <= codigo.TotalLineas(); i++)
+                ProcesarLinea(codigo.ObtenerLinea(i), i, resultado);
             return resultado;
         }
 
-        private void ProcesarLinea(string linea, int numeroLinea, ResultadoLexico resultado)
+        private void ProcesarLinea(string linea, int nroLinea, ResultadoLexico resultado)
         {
-            string palabra = "";
-
-            for (int i = 0; i < linea.Length; i++)
+            int i = 0;
+            while (i < linea.Length)
             {
                 char c = linea[i];
 
-                if (char.IsLetter(c))
-                {
-                    palabra += c;
+                if (char.IsWhiteSpace(c)) { i++; continue; }
 
-                    while (i + 1 < linea.Length &&
-                          (char.IsLetterOrDigit(linea[i + 1])))
+                int estado = _matriz.ObtenerSiguienteEstado(0, c);
+
+                // Identificador / Palabra reservada
+                if (estado == 1)
+                {
+                    string lexema = "";
+                    while (i < linea.Length && _matriz.ObtenerSiguienteEstado(1, linea[i]) == 1)
+                        lexema += linea[i++];
+                    resultado.Tokens.Add(new Token(
+                        PalabrasReservadas.ObtenerTipo(lexema),
+                        lexema, nroLinea,
+                        PalabrasReservadas.ObtenerCodigo(lexema)));
+                    continue;
+                }
+
+                // Número entero o real
+                if (estado == 2)
+                {
+                    string lexema = "";
+                    int est = 2;
+                    while (i < linea.Length)
                     {
-                        i++;
-                        palabra += linea[i];
+                        int sig = _matriz.ObtenerSiguienteEstado(est, linea[i]);
+                        if (sig == -1) break;
+                        est = sig;
+                        lexema += linea[i++];
                     }
-
-                    string tipo = PalabrasReservadas.ObtenerTipo(palabra);
-
-                    resultado.Tokens.Add(new Token(tipo, palabra, numeroLinea));
-
-                    palabra = "";
+                    resultado.Tokens.Add(new Token(
+                        est == 3 ? "NUM_REAL" : "NUM_INT",
+                        lexema, nroLinea,
+                        est == 3 ? 201 : 200));
+                    continue;
                 }
 
-                else if (char.IsDigit(c))
+                // Símbolo simple
+                if (estado == 4)
                 {
-                    palabra += c;
+                    resultado.Tokens.Add(new Token(
+                        MatrizTransicion.NombreSimboloSimple(c),
+                        c.ToString(), nroLinea,
+                        MatrizTransicion.CodigoSimboloSimple(c)));
+                    i++;
+                    continue;
+                }
 
-                    while (i + 1 < linea.Length && char.IsDigit(linea[i + 1]))
+                // '=' o '=='
+                if (estado == 5)
+                {
+                    i++;
+                    if (i < linea.Length && linea[i] == '=')
+                    { resultado.Tokens.Add(new Token("IGUAL_IGUAL", "==", nroLinea, 305)); i++; }
+                    else
+                    { resultado.Tokens.Add(new Token("ASIGNACION", "=", nroLinea, 304)); }
+                    continue;
+                }
+
+                // '>' o '>='
+                if (estado == 6)
+                {
+                    i++;
+                    if (i < linea.Length && linea[i] == '=')
+                    { resultado.Tokens.Add(new Token("MAYOR_IGUAL", ">=", nroLinea, 307)); i++; }
+                    else
+                    { resultado.Tokens.Add(new Token("MAYOR", ">", nroLinea, 306)); }
+                    continue;
+                }
+
+                // '<' o '<='
+                if (estado == 7)
+                {
+                    i++;
+                    if (i < linea.Length && linea[i] == '=')
+                    { resultado.Tokens.Add(new Token("MENOR_IGUAL", "<=", nroLinea, 309)); i++; }
+                    else
+                    { resultado.Tokens.Add(new Token("MENOR", "<", nroLinea, 308)); }
+                    continue;
+                }
+
+                // '/' o comentario '//'
+                if (estado == 8)
+                {
+                    i++;
+                    if (i < linea.Length && _matriz.ObtenerSiguienteEstado(8, linea[i]) == 9)
                     {
-                        i++;
-                        palabra += linea[i];
+                        resultado.Tokens.Add(new Token("COMENTARIO", "//" + linea[i..], nroLinea, 400));
+                        break; // ignorar resto de la línea
                     }
-
-                    resultado.Tokens.Add(new Token("NUM_INT", palabra, numeroLinea));
-
-                    palabra = "";
+                    else
+                    { resultado.Tokens.Add(new Token("DIV", "/", nroLinea, 318)); }
+                    continue;
                 }
 
-                else if (";=+-*/><:(){},".Contains(c))
-                {
-                    resultado.Tokens.Add(new Token("SIMBOLO", c.ToString(), numeroLinea));
-                }
+                // Carácter no reconocido
+                resultado.Errores.Add($"Error léxico: carácter '{c}' no reconocido en línea {nroLinea}");
+                i++;
             }
         }
-
     }
 }
