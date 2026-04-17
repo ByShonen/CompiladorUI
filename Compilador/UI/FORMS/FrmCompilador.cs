@@ -208,13 +208,13 @@ namespace Compilador.UI.Forms
             txtTokens.Clear();
             txtEstatus.Clear();
 
-            txtEstatus.AppendText("Iniciando análisis léxico..." + Environment.NewLine);
+            // ── Fase 1: Léxico ───────────────────────────────────────────────
+            txtEstatus.AppendText("Fase 1 [Léxico] INICIADO" + Environment.NewLine);
 
             CodigoFuente codigo = new CodigoFuente(txtEditor.Text);
             AnalizadorLexico analizador = new AnalizadorLexico();
             ResultadoLexico resultado = analizador.Analizar(codigo);
 
-            // Agrupar tokens por línea → [nroLinea] [cod] [cod] ...
             var porLinea = resultado.Tokens
                 .Where(t => t.Codigo != 400)
                 .GroupBy(t => t.Linea)
@@ -228,14 +228,28 @@ namespace Compilador.UI.Forms
 
             if (resultado.Errores.Count > 0)
             {
-                txtEstatus.AppendText(Environment.NewLine + "Errores léxicos:" + Environment.NewLine);
                 foreach (var err in resultado.Errores)
-                    txtEstatus.AppendText("  " + err + Environment.NewLine);
+                    txtEstatus.AppendText(err + Environment.NewLine);
             }
             else
             {
-                txtEstatus.AppendText("Análisis léxico completado sin errores." + Environment.NewLine);
-                txtEstatus.AppendText($"Total de tokens: {resultado.Tokens.Count(t => t.Codigo != 400)}" + Environment.NewLine);
+                txtEstatus.AppendText("Fase 1 [Léxico] finalizado con éxito" + Environment.NewLine);
+            }
+
+            // ── Fase 2: Sintáctico ───────────────────────────────────────────
+            txtEstatus.AppendText("Fase 2 [Sintáctico] INICIADO" + Environment.NewLine);
+
+            var analizadorSintactico = new AnalizadorSintactico();
+            analizadorSintactico.Parse(resultado.Tokens);
+
+            if (analizadorSintactico.Errores.Count == 0)
+            {
+                txtEstatus.AppendText("Análisis Sintáctico finalizado con éxito" + Environment.NewLine);
+            }
+            else
+            {
+                foreach (var error in analizadorSintactico.Errores)
+                    txtEstatus.AppendText(error + Environment.NewLine);
             }
         }
     }
