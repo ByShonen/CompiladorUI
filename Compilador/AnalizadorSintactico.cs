@@ -21,6 +21,14 @@ namespace Compilador
         private const int TKN_IF = 105;
         private const int TKN_ELSE = 106;
         private const int TKN_WHILE = 107;
+        private const int TKN_PROGRAM = 108;
+        private const int TKN_BEGIN = 109;
+        private const int TKN_END = 110;
+        private const int TKN_PROCEDURE = 111;
+        private const int TKN_THEN = 112;
+        private const int TKN_DO = 113;
+        private const int TKN_WRITE = 114;
+        private const int TKN_WRITELN = 115;
         private const int TKN_ENTERO = 200;
         private const int TKN_REAL = 202;
         private const int TKN_COMENTARIO = 400;
@@ -43,14 +51,9 @@ namespace Compilador
         private const int TKN_RESTA = 316;
         private const int TKN_MULT = 317;
         private const int TKN_DIV = 318;
+        private const int TKN_ASIG_PASCAL = 320; // :=
 
-        // Palabras reservadas Pascal adicionales (usamos el tipo string)
-        private const string TKN_PROGRAM = "PROGRAM";
-        private const string TKN_BEGIN = "BEGIN";
-        private const string TKN_END = "END";
-        private const string TKN_PROCEDURE = "PROCEDURE";
-
-        // ── Parse — punto de entrada ─────────────────────────────────────
+        // ── Parse ────────────────────────────────────────────────────────
         public void Parse(List<Token> tokensTotales)
         {
             _tokens = tokensTotales
@@ -73,11 +76,9 @@ namespace Compilador
                 ParserPrograma();
 
                 if (_posicionActual < _tokens.Count && _tokenActual.Tipo != "-1")
-                {
                     Errores.Add($"Error en línea {_tokenActual.Linea}: " +
                                 $"Tokens inesperados después del fin del programa " +
                                 $"('{_tokenActual.Lexema}').");
-                }
             }
             catch (Exception ex)
             {
@@ -85,298 +86,20 @@ namespace Compilador
             }
         }
 
-        // ── ParserPrograma ───────────────────────────────────────────────
-        // Si el código empieza con PROGRAM sigue estructura Pascal formal,
-        // si no, analiza directamente como bloque de sentencias libre.
-        private void ParserPrograma()
+        // ── Avanzar ──────────────────────────────────────────────────────
+        private void Avanzar()
         {
-            if (_tokenActual != null && _tokenActual.Tipo == TKN_PROGRAM)
-            {
-                MatchTipo_Str(TKN_PROGRAM, "Se esperaba 'PROGRAM'");
-                MatchTipo(TKN_ID, "Se esperaba identificador del programa");
-                MatchLexema(";", "Falta ';' después del identificador del programa");
-                ParserBloque();
-                MatchLexema(".", "Falta '.' al finalizar el programa");
-            }
+            _posicionActual++;
+            if (_posicionActual < _tokens.Count)
+                _tokenActual = _tokens[_posicionActual];
             else
-            {
-                // Modo libre: sentencias sin encabezado Pascal
-                ParserInstrucciones();
-            }
+                _tokenActual = new Token("-1", "EOF", _tokenActual?.Linea ?? 0, -1);
         }
 
-        // ── ParserBloque ─────────────────────────────────────────────────
-        // VAR? → PROCEDURE* → BEGIN instrucciones END
-        private void ParserBloque()
-        {
-            // Opcional: sección de variables
-            if (_tokenActual != null && _tokenActual.Codigo == TKN_VAR)
-                ParserDeclaracionesVariables();
-
-            // Opcional: procedimientos
-            while (_tokenActual != null && _tokenActual.Tipo == TKN_PROCEDURE)
-                ParserDeclaracionProcedimiento();
-
-            MatchTipo_Str(TKN_BEGIN, "Se esperaba 'BEGIN'");
-            ParserInstrucciones();
-            MatchTipo_Str(TKN_END, "Se esperaba 'END'");
-        }
-
-        // ── ParserDeclaracionesVariables ─────────────────────────────────
-        // VAR ID { , ID } : Tipo ; { ID { , ID } : Tipo ; }
-        private void ParserDeclaracionesVariables()
-        {
-            MatchTipo(TKN_VAR, "Se esperaba 'VAR'");
-
-            while (_tokenActual != null && _tokenActual.Codigo == TKN_ID)
-            {
-                MatchTipo(TKN_ID, "Se esperaba identificador de variable");
-
-                while (CheckLexema(","))
-                {
-                    Avanzar(); // consumir ','
-                    MatchTipo(TKN_ID, "Se esperaba identificador después de la ','");
-                }
-
-                MatchLexema(":", "Falta ':' en la declaración de variable");
-                ParserTipo();
-                MatchLexema(";", "Falta ';' al final de la declaración de variable");
-            }
-        }
-
-        // ── ParserTipo ───────────────────────────────────────────────────
-        private void ParserTipo()
-        {
-            if (_tokenActual != null &&
-               (_tokenActual.Codigo == TKN_INT || _tokenActual.Codigo == TKN_FLOAT))
-                Avanzar();
-            else
-                throw new Exception($"Error sintáctico en línea {_tokenActual?.Linea}: " +
-                                    $"se esperaba tipo (int/float), " +
-                                    $"se encontró '{_tokenActual?.Lexema}'.");
-        }
-
-        // ── ParserDeclaracionProcedimiento ───────────────────────────────
-        // PROCEDURE ID ; Bloque ;
-        private void ParserDeclaracionProcedimiento()
-        {
-            MatchTipo_Str(TKN_PROCEDURE, "Se esperaba 'PROCEDURE'");
-            MatchTipo(TKN_ID, "Se esperaba nombre del procedimiento");
-            MatchLexema(";", "Falta ';' después del nombre del procedimiento");
-            ParserBloque();
-            MatchLexema(";", "Falta ';' al finalizar el procedimiento");
-        }
-
-        // ── ParserInstrucciones ──────────────────────────────────────────
-        // Lista de instrucciones separadas por ';'
-        private void ParserInstrucciones()
-        {
-            ParserInstruccion();
-
-            while (_tokenActual != null && CheckLexema(";"))
-            {
-                Avanzar(); // consumir ';'
-
-                // Si viene END o fin de tokens, salir
-                if (_tokenActual == null ||
-                    _tokenActual.Tipo == TKN_END ||
-                    _tokenActual.Tipo == "-1")
-                    break;
-
-                ParserInstruccion();
-            }
-        }
-
-        // ── ParserInstruccion ────────────────────────────────────────────
-        private void ParserInstruccion()
-        {
-            if (_tokenActual == null || _tokenActual.Tipo == "-1") return;
-
-            if (_tokenActual.Codigo == TKN_ID)
-                ParserAsignacion();
-            else if (_tokenActual.Codigo == TKN_IF)
-                ParserIf();
-            else if (_tokenActual.Codigo == TKN_WHILE)
-                ParserWhile();
-            else if (_tokenActual.Codigo == TKN_PRINT)
-                ParserPrint();
-            else if (_tokenActual.Codigo == TKN_VAR)
-                ParserDeclaracionesVariables();
-            // instrucción vacía (permitida en Pascal antes de END)
-        }
-
-        // ── ParserAsignacion ─────────────────────────────────────────────
-        private void ParserAsignacion()
-        {
-            MatchTipo(TKN_ID, "Se esperaba un identificador");
-            MatchTipo(TKN_ASIGNACION, "Se esperaba '='");
-            ParserExpresion();
-        }
-
-        // ── ParserExpresion ──────────────────────────────────────────────
-        private void ParserExpresion()
-        {
-            ParserTermino();
-            while (_tokenActual != null &&
-                  (_tokenActual.Codigo == TKN_SUMA || _tokenActual.Codigo == TKN_RESTA))
-            {
-                Avanzar();
-                ParserTermino();
-            }
-        }
-
-        // ── ParserTermino ────────────────────────────────────────────────
-        private void ParserTermino()
-        {
-            ParserFactor();
-            while (_tokenActual != null &&
-                  (_tokenActual.Codigo == TKN_MULT || _tokenActual.Codigo == TKN_DIV))
-            {
-                Avanzar();
-                ParserFactor();
-            }
-        }
-
-        // ── ParserFactor ─────────────────────────────────────────────────
-        private void ParserFactor()
-        {
-            if (_tokenActual == null) return;
-
-            if (_tokenActual.Codigo == TKN_ID ||
-                _tokenActual.Codigo == TKN_ENTERO ||
-                _tokenActual.Codigo == TKN_REAL)
-            {
-                Avanzar();
-            }
-            else if (_tokenActual.Codigo == TKN_PAREN_IZQ)
-            {
-                Avanzar();
-                ParserExpresion();
-                MatchTipo(TKN_PAREN_DER, "Se esperaba ')'");
-            }
-            else
-            {
-                throw new Exception($"Error sintáctico en línea {_tokenActual.Linea}: " +
-                                    $"se esperaba un factor, " +
-                                    $"se encontró '{_tokenActual.Lexema}'.");
-            }
-        }
-
-        // ── ParserIf ─────────────────────────────────────────────────────
-        private void ParserIf()
-        {
-            MatchTipo(TKN_IF, "Se esperaba 'if'");
-            MatchTipo(TKN_PAREN_IZQ, "Se esperaba '('");
-            ParserCondicion();
-            MatchTipo(TKN_PAREN_DER, "Se esperaba ')'");
-            MatchTipo(TKN_LLAVE_IZQ, "Se esperaba '{'");
-            ParserBloqueLibre();
-            MatchTipo(TKN_LLAVE_DER, "Se esperaba '}'");
-
-            if (_tokenActual?.Codigo == TKN_ELSE)
-            {
-                Avanzar();
-                MatchTipo(TKN_LLAVE_IZQ, "Se esperaba '{'");
-                ParserBloqueLibre();
-                MatchTipo(TKN_LLAVE_DER, "Se esperaba '}'");
-            }
-        }
-
-        // ── ParserWhile ──────────────────────────────────────────────────
-        private void ParserWhile()
-        {
-            MatchTipo(TKN_WHILE, "Se esperaba 'while'");
-            MatchTipo(TKN_PAREN_IZQ, "Se esperaba '('");
-            ParserCondicion();
-            MatchTipo(TKN_PAREN_DER, "Se esperaba ')'");
-            MatchTipo(TKN_LLAVE_IZQ, "Se esperaba '{'");
-            ParserBloqueLibre();
-            MatchTipo(TKN_LLAVE_DER, "Se esperaba '}'");
-        }
-
-        // ── ParserPrint ──────────────────────────────────────────────────
-        private void ParserPrint()
-        {
-            MatchTipo(TKN_PRINT, "Se esperaba 'print'");
-            MatchTipo(TKN_PAREN_IZQ, "Se esperaba '('");
-
-            if (_tokenActual?.Codigo == TKN_COMILLA)
-            {
-                Avanzar();
-                if (_tokenActual?.Codigo == TKN_ID) Avanzar();
-                MatchTipo(TKN_COMILLA, "Se esperaba comilla de cierre");
-            }
-            else if (_tokenActual?.Codigo == TKN_ID)
-                Avanzar();
-            else
-                throw new Exception($"Error sintáctico en línea {_tokenActual?.Linea}: " +
-                                    $"argumento de print inválido.");
-
-            MatchTipo(TKN_PAREN_DER, "Se esperaba ')'");
-            MatchTipo(TKN_PUNTOYCOMA, "Se esperaba ';'");
-        }
-
-        // ── ParserCondicion ──────────────────────────────────────────────
-        private void ParserCondicion()
-        {
-            ParserExpresion();
-            ParserOperadorRelacional();
-            ParserExpresion();
-        }
-
-        // ── ParserOperadorRelacional ─────────────────────────────────────
-        private void ParserOperadorRelacional()
-        {
-            if (_tokenActual != null &&
-               (_tokenActual.Codigo == TKN_IGUAL_IGUAL ||
-                _tokenActual.Codigo == TKN_MAYOR ||
-                _tokenActual.Codigo == TKN_MAYOR_IGUAL ||
-                _tokenActual.Codigo == TKN_MENOR ||
-                _tokenActual.Codigo == TKN_MENOR_IGUAL))
-                Avanzar();
-            else
-                throw new Exception($"Error sintáctico en línea {_tokenActual?.Linea}: " +
-                                    $"se esperaba un operador relacional.");
-        }
-
-        // ── ParserBloqueLibre (para if/while con llaves) ─────────────────
-        private void ParserBloqueLibre()
-        {
-            while (_tokenActual != null && _tokenActual.Codigo != TKN_LLAVE_DER
-                   && _tokenActual.Tipo != "-1")
-            {
-                if (_tokenActual.Codigo == TKN_VAR) ParserDeclaracionesVariables();
-                else if (_tokenActual.Codigo == TKN_IF) ParserIf();
-                else if (_tokenActual.Codigo == TKN_WHILE) ParserWhile();
-                else if (_tokenActual.Codigo == TKN_PRINT) ParserPrint();
-                else if (_tokenActual.Codigo == TKN_ID)
-                {
-                    ParserAsignacion();
-                    if (_tokenActual?.Codigo == TKN_PUNTOYCOMA) Avanzar();
-                }
-                else
-                {
-                    Errores.Add($"Error sintáctico en línea {_tokenActual.Linea}: " +
-                                $"token inesperado '{_tokenActual.Lexema}'.");
-                    Avanzar();
-                }
-            }
-        }
-
-        // ── MatchTipo (por código numérico) ──────────────────────────────
+        // ── MatchTipo ────────────────────────────────────────────────────
         private void MatchTipo(int tipoEsperado, string mensajeError)
         {
             if (_tokenActual != null && _tokenActual.Codigo == tipoEsperado)
-                Avanzar();
-            else
-                throw new Exception($"Error sintáctico en línea {_tokenActual?.Linea}: " +
-                                    $"{mensajeError}. Encontrado '{_tokenActual?.Lexema}'.");
-        }
-
-        // ── MatchTipo_Str (por nombre de tipo string) ─────────────────────
-        private void MatchTipo_Str(string tipoEsperado, string mensajeError)
-        {
-            if (_tokenActual != null && _tokenActual.Tipo == tipoEsperado)
                 Avanzar();
             else
                 throw new Exception($"Error sintáctico en línea {_tokenActual?.Linea}: " +
@@ -394,19 +117,218 @@ namespace Compilador
         }
 
         // ── CheckLexema ──────────────────────────────────────────────────
-        private bool CheckLexema(string lexemaEsperado)
+        private bool CheckLexema(string lexemaEsperado) =>
+            _tokenActual != null && _tokenActual.Lexema == lexemaEsperado;
+
+        // ── CheckTipo ────────────────────────────────────────────────────
+        private bool CheckTipo(int tipo) =>
+            _tokenActual != null && _tokenActual.Codigo == tipo;
+
+        // ════════════════════════════════════════════════════════════════
+        //  PRODUCCIONES
+        // ════════════════════════════════════════════════════════════════
+
+        // Programa → PROGRAM ID ; Bloque .
+        //          | Instrucciones (modo libre)
+        private void ParserPrograma()
         {
-            return _tokenActual != null && _tokenActual.Lexema == lexemaEsperado;
+            if (CheckTipo(TKN_PROGRAM))
+            {
+                MatchTipo(TKN_PROGRAM, "Se esperaba 'PROGRAM'");
+                MatchTipo(TKN_ID, "Se esperaba identificador del programa");
+                MatchLexema(";", "Falta ';' después del identificador del programa");
+                ParserBloque();
+                MatchLexema(".", "Falta '.' al finalizar el programa");
+            }
+            else
+            {
+                ParserInstrucciones();
+            }
         }
 
-        // ── Avanzar ──────────────────────────────────────────────────────
-        private void Avanzar()
+        // Bloque → [VAR DeclaracionesVariables] [PROCEDURE*] BEGIN Instrucciones END
+        private void ParserBloque()
         {
-            _posicionActual++;
-            if (_posicionActual < _tokens.Count)
-                _tokenActual = _tokens[_posicionActual];
+            // Opcional: sección de variables
+            if (CheckTipo(TKN_VAR))
+                ParserDeclaracionesVariables();
+
+            // Opcional: procedimientos
+            while (CheckTipo(TKN_PROCEDURE))
+                ParserDeclaracionProcedimiento();
+
+            MatchTipo(TKN_BEGIN, "Se esperaba 'BEGIN'");
+            ParserInstrucciones();
+            MatchTipo(TKN_END, "Se esperaba 'END'");
+        }
+
+        // DeclaracionesVariables → VAR ID {, ID} : Tipo ; { ID {, ID} : Tipo ; }
+        private void ParserDeclaracionesVariables()
+        {
+            MatchTipo(TKN_VAR, "Se esperaba 'VAR'");
+
+            while (CheckTipo(TKN_ID))
+            {
+                MatchTipo(TKN_ID, "Se esperaba identificador de variable");
+
+                while (CheckLexema(","))
+                {
+                    Avanzar();
+                    MatchTipo(TKN_ID, "Se esperaba identificador después de la ','");
+                }
+
+                MatchLexema(":", "Falta ':' en la declaración de variable");
+                ParserTipo();
+                MatchLexema(";", "Falta ';' al final de la declaración de variable");
+            }
+        }
+
+        // Tipo → INT | FLOAT
+        private void ParserTipo()
+        {
+            if (CheckTipo(TKN_INT))
+                Avanzar(); // consumir INT
+            else if (CheckTipo(TKN_FLOAT))
+                Avanzar(); // consumir FLOAT
             else
-                _tokenActual = new Token("-1", "EOF", _tokenActual?.Linea ?? 0, -1);
+                throw new Exception($"Error sintáctico en línea {_tokenActual?.Linea}: " +
+                                    $"Se esperaba un tipo de dato válido (INT o FLOAT).");
+        }
+
+        // DeclaracionProcedimiento → PROCEDURE ID [(ID : Tipo)] ; Bloque ;
+        private void ParserDeclaracionProcedimiento()
+        {
+            MatchTipo(TKN_PROCEDURE, "Se esperaba 'PROCEDURE'");
+            MatchTipo(TKN_ID, "Se esperaba nombre del procedimiento");
+
+            if (CheckLexema("("))
+            {
+                Avanzar(); // consumir '('
+                if (CheckTipo(TKN_ID))
+                {
+                    MatchTipo(TKN_ID, "Identificador de parámetro");
+                    MatchLexema(":", "Falta ':'");
+                    ParserTipo();
+                }
+                MatchLexema(")", "Falta ')'");
+            }
+
+            MatchLexema(";", "Falta ';' después de cabecera de procedimiento");
+            ParserBloque();
+            MatchLexema(";", "Falta ';' después de cuerpo de procedimiento");
+        }
+
+        // Instrucciones → Instruccion { ; Instruccion }
+        private void ParserInstrucciones()
+        {
+            ParserInstruccion();
+            while (CheckLexema(";"))
+            {
+                Avanzar(); // consumir ';'
+                if (CheckTipo(TKN_END) || _tokenActual.Tipo == "-1")
+                    break;
+                ParserInstruccion();
+            }
+        }
+
+        // Instruccion → Asignacion | IF | WHILE | BEGIN..END | WRITE | WRITELN | PRINT | ε
+        private void ParserInstruccion()
+        {
+            if (_tokenActual == null || _tokenActual.Tipo == "-1") return;
+
+            // Asignación: ID := Expresion
+            if (CheckTipo(TKN_ID))
+            {
+                Avanzar(); // consumir ID
+                MatchLexema(":=", "Se esperaba operador de asignación ':='");
+                ParserExpresion();
+            }
+            // Condicional IF
+            else if (CheckTipo(TKN_IF))
+            {
+                Avanzar(); // consumir IF
+                ParserExpresion();
+                MatchTipo(TKN_THEN, "Se esperaba 'THEN'");
+                ParserInstruccion();
+
+                if (CheckTipo(TKN_ELSE))
+                {
+                    Avanzar(); // consumir ELSE
+                    ParserInstruccion();
+                }
+            }
+            // Bucle WHILE
+            else if (CheckTipo(TKN_WHILE))
+            {
+                Avanzar(); // consumir WHILE
+                ParserExpresion();
+                MatchTipo(TKN_DO, "Se esperaba 'DO'");
+                ParserInstruccion();
+            }
+            // Bloque anidado BEGIN ... END
+            else if (CheckTipo(TKN_BEGIN))
+            {
+                Avanzar(); // consumir BEGIN
+                ParserInstrucciones();
+                MatchTipo(TKN_END, "Se esperaba 'END' en bloque anidado");
+            }
+            // Imprimir: WRITE / WRITELN / PRINT
+            else if (CheckTipo(TKN_WRITE) || CheckTipo(TKN_WRITELN) || CheckTipo(TKN_PRINT))
+            {
+                Avanzar(); // consumir palabra de salida
+                MatchLexema("(", "Falta '(' para función de impresión");
+                ParserExpresion();
+                while (CheckLexema(","))
+                {
+                    Avanzar();
+                    ParserExpresion();
+                }
+                MatchLexema(")", "Falta ')' en la función de impresión");
+            }
+            // instrucción vacía (permitido antes de END)
+        }
+
+        // Expresion → Termino { (+|-|==|>|>=|<|<=|<>) Termino }
+        private void ParserExpresion()
+        {
+            ParserTermino();
+            while (CheckLexema("+") || CheckLexema("-") || CheckLexema("==") ||
+                   CheckLexema(">") || CheckLexema("<") || CheckLexema(">=") ||
+                   CheckLexema("<=") || CheckLexema("<>"))
+            {
+                Avanzar(); // consumir operador
+                ParserTermino();
+            }
+        }
+
+        // Termino → Factor { (* | /) Factor }
+        private void ParserTermino()
+        {
+            ParserFactor();
+            while (CheckLexema("*") || CheckLexema("/"))
+            {
+                Avanzar(); // consumir operador
+                ParserFactor();
+            }
+        }
+
+        // Factor → ID | NUM_ENTERO | NUM_REAL | ( Expresion )
+        private void ParserFactor()
+        {
+            if (CheckTipo(TKN_ID))
+                Avanzar(); // Variable
+            else if (CheckTipo(TKN_ENTERO) || CheckTipo(TKN_REAL))
+                Avanzar(); // Número
+            else if (CheckLexema("("))
+            {
+                Avanzar(); // Paréntesis abre
+                ParserExpresion();
+                MatchLexema(")", "Se esperaba ')' tras expresión");
+            }
+            else
+                throw new Exception($"Error sintáctico en línea {_tokenActual?.Linea}: " +
+                                    $"Se esperaba un FACTOR (Identificador, Número o '('), " +
+                                    $"pero se encontró '{_tokenActual?.Lexema}'.");
         }
     }
 }

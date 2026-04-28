@@ -10,7 +10,8 @@
         private static readonly int[,] _tabla =
         {
             //  Letra  Dig   Punto  Igual  Mayor  Menor  Slash  Simb   Otro
-            {   1,     2,    -1,    5,     6,     7,     8,     4,     -1  }, // 0 inicio
+          
+            {   1,     2,    4,     5,     6,     7,     8,     4,     -1  }, // 0 inicio
             {   1,     1,    -1,    -1,    -1,    -1,    -1,    -1,    -1  }, // 1 id
             {   -1,    2,    3,     -1,    -1,    -1,    -1,    -1,    -1  }, // 2 entero
             {   -1,    3,    -1,    -1,    -1,    -1,    -1,    -1,    -1  }, // 3 real
@@ -37,7 +38,7 @@
             if (c == '>') return Col.Mayor;
             if (c == '<') return Col.Menor;
             if (c == '/') return Col.Slash;
-            if (";(){},:+-*'".Contains(c)) return Col.Simb;
+            if (";(){},:+-*'.".Contains(c)) return Col.Simb;
             return Col.Otro;
         }
 
@@ -54,6 +55,7 @@
             '-' => 316,
             '*' => 317,
             '\'' => 310,
+            '.'  => 319,
             _ => 500
         };
 
@@ -70,6 +72,7 @@
             '-' => "RESTA",
             '*' => "MULT",
             '\'' => "COMILLA",
+            '.' => "PUNTO",
             _ => "DESCONOCIDO"
         };
     }

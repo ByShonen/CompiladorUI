@@ -55,6 +55,14 @@
                     continue;
                 }
 
+                // ':=' operador de asignación Pascal
+                if (c == ':' && i + 1 < linea.Length && linea[i + 1] == '=')
+                {
+                    resultado.Tokens.Add(new Token("ASIGNACION_PASCAL", ":=", nroLinea, 320));
+                    i += 2;
+                    continue;
+                }
+
                 // Símbolo simple
                 if (estado == 4)
                 {
