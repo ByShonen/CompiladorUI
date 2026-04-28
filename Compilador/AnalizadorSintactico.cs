@@ -116,11 +116,6 @@ namespace Compilador
             return _tokenActual != null && _tokenActual.Codigo == tipo;
         }
 
-        // ════════════════════════════════════════════════════════════════
-        //  PRODUCCIONES DE LA GRAMÁTICA
-        // ════════════════════════════════════════════════════════════════
-
-        // Programa → { Declaracion | Sentencia }
         private void ParsePrograma()
         {
             while (_tokenActual != null)
@@ -145,7 +140,7 @@ namespace Compilador
             }
         }
 
-        // Declaracion → var ID { , ID } : Tipo ;
+       
         private void ParseDeclaracion()
         {
             MatchTipo(TKN_VAR, "Se esperaba 'var'");
@@ -162,7 +157,7 @@ namespace Compilador
             MatchTipo(TKN_PUNTOYCOMA, "Se esperaba ';'");
         }
 
-        // Tipo → int | float
+  
         private void ParseTipo()
         {
             if (CheckTipo(TKN_INT) || CheckTipo(TKN_FLOAT))
@@ -171,7 +166,7 @@ namespace Compilador
                 Errores.Add($"Error sintáctico: se esperaba un tipo (int/float), se encontró '{_tokenActual?.Lexema}' en línea {_tokenActual?.Linea}.");
         }
 
-        // Asignacion → ID = Expresion ;
+     
         private void ParseAsignacion()
         {
             MatchTipo(TKN_ID, "Se esperaba un identificador");
@@ -180,7 +175,6 @@ namespace Compilador
             MatchTipo(TKN_PUNTOYCOMA, "Se esperaba ';'");
         }
 
-        // Expresion → Termino { ( + | - ) Termino }
         private void ParseExpresion()
         {
             ParseTermino();
@@ -191,7 +185,6 @@ namespace Compilador
             }
         }
 
-        // Termino → Factor { ( * | / ) Factor }
         private void ParseTermino()
         {
             ParseFactor();
